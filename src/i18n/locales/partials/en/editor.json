@@ -878,6 +878,32 @@
         "lofiElectroPrompt": "Lofi slow bpm electro chill with organic samples"
       }
     },
+    "kokoroVoiceover": {
+      "engineSettings": "Custom Voice Engine (Kokoro)",
+      "engineDescription": "Connect to a local Kokoro server using its OpenAI-compatible speech endpoint.",
+      "endpoint": "HTTP endpoint URL",
+      "voice": "Kokoro voice",
+      "voiceId": "Voice ID / speaker",
+      "generatorTitle": "Voiceover Generator",
+      "generatorDescription": "Generate speech with your configured local Kokoro server.",
+      "script": "Script",
+      "scriptPlaceholder": "Type or paste your voiceover script...",
+      "generate": "Generate Voice",
+      "generating": "Generating...",
+      "importExternal": "Import External Voiceover",
+      "errors": {
+        "openProject": "Open a project before generating or importing a voiceover.",
+        "enterText": "Enter a script to generate a voiceover.",
+        "unsupportedFile": "Choose a .wav or .mp3 voiceover file.",
+        "generateFailed": "Failed to generate or insert the voiceover.",
+        "importFailed": "Failed to import the voiceover."
+      },
+      "notifications": {
+        "added": "Voiceover added to the timeline.",
+        "imported": "External voiceover added to the timeline.",
+        "notAdded": "Voiceover was generated or imported but could not be added to a track."
+      }
+    },
     "colorPanel": {
       "dockLabel": "Color grading workspace",
       "dockTitle": "Color",
