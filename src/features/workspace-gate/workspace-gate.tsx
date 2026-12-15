@@ -87,7 +87,22 @@ export function WorkspaceGate({ children }: { children: React.ReactNode }) {
     let cancelled = false
     ;(async () => {
       if (!isFileSystemAccessSupported()) {
-        if (!cancelled) setStatus({ kind: 'unavailable' })
+        if (typeof navigator.storage?.getDirectory !== 'function') {
+          if (!cancelled) setStatus({ kind: 'unavailable' })
+          return
+        }
+        const root = await navigator.storage.getDirectory()
+        if (typeof navigator.storage.persist === 'function') {
+          try {
+            const persisted = await navigator.storage.persist()
+            if (!persisted) {
+              logger.warn('Persistent browser storage was not granted for the OPFS workspace')
+            }
+          } catch (error) {
+            logger.warn('Failed to request persistent storage for the OPFS workspace', error)
+          }
+        }
+        if (!cancelled) await activate(root)
         return
       }
       // Promote any legacy `workspace:current` into a proper known-workspace
@@ -109,7 +124,9 @@ export function WorkspaceGate({ children }: { children: React.ReactNode }) {
       }
     })().catch((error) => {
       logger.error('Gate initialization failed', error)
-      if (!cancelled) setStatus({ kind: 'pick' })
+      if (!cancelled) {
+        setStatus({ kind: isFileSystemAccessSupported() ? 'pick' : 'unavailable' })
+      }
     })
     return () => {
       cancelled = true

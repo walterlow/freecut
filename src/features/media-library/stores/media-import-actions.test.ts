@@ -6,6 +6,7 @@ import { useMediaPreparationStore } from './media-preparation-store'
 
 const mediaLibraryServiceMocks = vi.hoisted(() => ({
   importMediaWithHandle: vi.fn(),
+  importMediaFile: vi.fn(),
   importMediaFromUrl: vi.fn(),
   waitForMediaPreparation: vi.fn(),
   getMediaFile: vi.fn(),
@@ -52,6 +53,24 @@ vi.mock('../services/background-media-work', async () => {
   const { createBackgroundMediaWorkMocks } =
     await import('../test-utils/background-media-work-test-mocks')
   return createBackgroundMediaWorkMocks(vi)
+})
+
+it('imports file-input media as workspace copies without file handles', async () => {
+  const file = new File(['video'], 'mobile.mp4', { type: 'video/mp4' })
+  const imported = makeMedia({
+    id: 'mobile-import',
+    fileName: file.name,
+    storageType: 'workspace',
+  })
+  mediaLibraryServiceMocks.importMediaFile.mockResolvedValue(imported)
+
+  const harness = createImportActionsHarness()
+  const result = await harness.actions.importFiles([file])
+
+  expect(mediaLibraryServiceMocks.importMediaFile).toHaveBeenCalledWith(file, 'project-1')
+  expect(result).toEqual([imported])
+  expect(harness.currentState.mediaItems).toEqual([imported])
+  expect(harness.currentState.importingIds).toEqual([])
 })
 
 vi.mock('../utils/validation', () => ({
@@ -195,6 +214,7 @@ describe('createImportActions', () => {
     vi.clearAllMocks()
     useMediaPreparationStore.getState().clearAll()
     mediaLibraryServiceMocks.importMediaWithHandle.mockReset()
+    mediaLibraryServiceMocks.importMediaFile.mockReset()
     mediaLibraryServiceMocks.importMediaFromUrl.mockReset()
     mediaLibraryServiceMocks.waitForMediaPreparation.mockReset()
     mediaLibraryServiceMocks.waitForMediaPreparation.mockResolvedValue(undefined)

@@ -28,6 +28,7 @@ import { GRID_MIN_SIZE_PX, GRID_GAP_BY_SIZE } from './media-grid-constants'
 import {
   showMediaFilePicker,
   getSupportedMediaFormatLabels,
+  hasMediaFilePickerSupport,
 } from '@/features/media-library/utils/media-file-picker'
 
 interface MediaGridProps {
@@ -57,6 +58,7 @@ const MediaGridBase = memo(function MediaGridBase({
   items,
 }: MediaGridBaseProps) {
   const { t } = useTranslation()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [mediaIdsToDelete, setMediaIdsToDelete] = useState<string[]>([])
   const lastSelectedIdRef = useRef<string | null>(null)
@@ -71,6 +73,7 @@ const MediaGridBase = memo(function MediaGridBase({
   const deleteMediaBatch = useMediaLibraryStore((s) => s.deleteMediaBatch)
   const relinkMedia = useMediaLibraryStore((s) => s.relinkMedia)
   const importMedia = useMediaLibraryStore((s) => s.importMedia)
+  const importFiles = useMediaLibraryStore((s) => s.importFiles)
   const setSourcePreviewMediaId = useEditorStore((s) => s.setSourcePreviewMediaId)
   const selectedMediaIdSet = useMemo(() => new Set(selectedMediaIds), [selectedMediaIds])
   const brokenMediaIdSet = useMemo(() => new Set(brokenMediaIds), [brokenMediaIds])
@@ -195,6 +198,10 @@ const MediaGridBase = memo(function MediaGridBase({
 
   // Handle click on empty state to open file picker
   const handleEmptyStateClick = useCallback(async () => {
+    if (!hasMediaFilePickerSupport()) {
+      fileInputRef.current?.click()
+      return
+    }
     try {
       await importMedia()
     } catch (error) {
@@ -223,6 +230,20 @@ const MediaGridBase = memo(function MediaGridBase({
   // Main container with dropzone functionality
   return (
     <div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/*,audio/*,image/*,.lottie,application/lottie+json"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? [])
+          event.currentTarget.value = ''
+          void importFiles(files).catch((error) => {
+            logger.error('File input import failed:', error)
+          })
+        }}
+      />
       {/* Content */}
       {!items && isLoading ? (
         <div className="flex items-center justify-center py-24">

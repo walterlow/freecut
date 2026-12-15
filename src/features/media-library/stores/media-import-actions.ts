@@ -22,7 +22,7 @@ type ImportedMetadata = MediaMetadata & { isDuplicate?: boolean; hasUnsupportedC
 const IMPORT_PROCESSING_CONCURRENCY = 2
 
 interface ImportTask {
-  handle: FileSystemFileHandle
+  handle?: FileSystemFileHandle
   tempId: string
   file: File
 }
@@ -34,7 +34,7 @@ interface CompletedImportTask extends ImportTask {
 type ImportStorageMode = 'copy' | 'link'
 
 function buildOptimisticMediaItem(
-  handle: FileSystemFileHandle,
+  handle: FileSystemFileHandle | undefined,
   file: File,
   tempId: string,
   storageMode: ImportStorageMode,
@@ -43,7 +43,7 @@ function buildOptimisticMediaItem(
 
   return {
     id: tempId,
-    storageType: storageMode === 'link' ? 'handle' : 'workspace',
+    storageType: storageMode === 'link' && handle ? 'handle' : 'workspace',
     fileHandle: storageMode === 'link' ? handle : undefined,
     fileName: file.name,
     fileSize: file.size,
@@ -184,7 +184,7 @@ function processImportResults(
           unsupportedCodecFiles.push({
             fileName: file.name,
             audioCodec: metadata.audioCodec,
-            handle,
+            ...(handle ? { handle } : {}),
           })
         }
       }
@@ -290,6 +290,7 @@ export function createImportActions(
 ): Pick<
   MediaLibraryActions,
   | 'importMedia'
+  | 'importFiles'
   | 'importMediaFromUrl'
   | 'importRemoteLottie'
   | 'importHandles'
@@ -330,6 +331,22 @@ export function createImportActions(
     return importTasks
   }
 
+  const createOptimisticFileImportTasks = (files: File[]): ImportTask[] => {
+    const importTasks: ImportTask[] = []
+    for (const file of files) {
+      const tempId = crypto.randomUUID()
+      const tempItem = buildOptimisticMediaItem(undefined, file, tempId, 'copy')
+      set((state) => ({
+        mediaItems: [tempItem, ...state.mediaItems],
+        importingIds: [...state.importingIds, tempId],
+        error: null,
+      }))
+      queueImportPreparationTask(tempId)
+      importTasks.push({ file, tempId })
+    }
+    return importTasks
+  }
+
   const runImportTasks = async (
     importTasks: ImportTask[],
     projectId: string,
@@ -350,9 +367,11 @@ export function createImportActions(
 
         try {
           markImportPreparationRunning(task.tempId)
-          const metadata = await mediaLibraryService.importMediaWithHandle(task.handle, projectId, {
-            storageMode,
-          })
+          const metadata = task.handle
+            ? await mediaLibraryService.importMediaWithHandle(task.handle, projectId, {
+                storageMode,
+              })
+            : await mediaLibraryService.importMediaFile(task.file, projectId)
           results[index] = {
             status: 'fulfilled',
             value: { metadata, tempId: task.tempId, file: task.file, handle: task.handle },
@@ -418,6 +437,37 @@ export function createImportActions(
       unsupportedCodecs: unsupportedCodecFiles.length,
     })
 
+    return results
+  }
+
+  const importFilesInternal = async (files: File[]): Promise<MediaMetadata[]> => {
+    const { currentProjectId } = get()
+    if (!currentProjectId) {
+      set({ error: 'No project selected' })
+      return []
+    }
+    if (files.length === 0) return []
+
+    const opId = createOperationId()
+    const event = logger.startEvent('import', opId)
+    event.merge({ source: 'file-input', projectId: currentProjectId, fileCount: files.length })
+    const serviceModulePromise = loadMediaLibraryService()
+    const importTasks = createOptimisticFileImportTasks(files)
+    const importResults = await runImportTasks(
+      importTasks,
+      currentProjectId,
+      serviceModulePromise,
+      'copy',
+    )
+    const { results, importedCount, duplicateNames, unsupportedCodecFiles, failedCount } =
+      processImportResults(importResults, importTasks, set)
+    showImportNotifications(importedCount, duplicateNames, unsupportedCodecFiles, failedCount, get)
+    event.success({
+      imported: importedCount,
+      duplicates: duplicateNames.length,
+      failed: failedCount,
+      unsupportedCodecs: unsupportedCodecFiles.length,
+    })
     return results
   }
 
@@ -500,6 +550,8 @@ export function createImportActions(
         return []
       }
     },
+
+    importFiles: importFilesInternal,
 
     importMediaFromUrl: async (url: string) => {
       const { currentProjectId } = get()
