@@ -69,9 +69,11 @@ export {
   openComposition,
 } from '@/features/timeline/stores/actions/composition-actions'
 export {
+  addItems,
   addEffect,
   addItem,
   addItemOnNewTrack,
+  addKeyframes,
   addTransition,
   applyAutoKeyframeOperations,
   clearAllMarkers,
@@ -80,8 +82,10 @@ export {
   removeKeyframesForProperty,
   removeMarker,
   removeTransition,
+  moveItems,
   setInPoint,
   setOutPoint,
+  setTracks,
   toggleSnap,
   updateItem,
   updateItemsTransform,
