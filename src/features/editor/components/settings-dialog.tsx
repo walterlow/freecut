@@ -63,10 +63,19 @@ import * as SelectPrimitive from '@radix-ui/react-select'
 import { useUiSoundStore } from '@/shared/state/ui-sound-store'
 import { emitUiSound, previewUiSound } from '@/shared/ui/ui-sound'
 import { VOICE_OPTIONS, type VoiceName } from '@/infrastructure/audio/ui-sound'
-import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { SliderInput } from '@/shared/ui/property-controls'
 import { createLogger } from '@/shared/logging/logger'
 import { cn } from '@/shared/ui/cn'
 import { useNaturalHeight } from '@/shared/ui/use-natural-height'
+import { useKokoroVoiceoverStore } from '@/shared/state/kokoro-voiceover-store'
+import { KOKORO_TTS_VOICE_OPTIONS } from '../services/kokoro-tts-service'
 
 const log = createLogger('SettingsDialog')
 
@@ -384,6 +393,12 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const setUiSoundEnabled = useUiSoundStore((s) => s.setEnabled)
   const setUiSoundVolume = useUiSoundStore((s) => s.setVolume)
   const setUiSoundVoice = useUiSoundStore((s) => s.setVoice)
+  const kokoroEndpoint = useKokoroVoiceoverStore((s) => s.endpoint)
+  const kokoroVoice = useKokoroVoiceoverStore((s) => s.voice)
+  const kokoroSpeed = useKokoroVoiceoverStore((s) => s.speed)
+  const setKokoroEndpoint = useKokoroVoiceoverStore((s) => s.setEndpoint)
+  const setKokoroVoice = useKokoroVoiceoverStore((s) => s.setVoice)
+  const setKokoroSpeed = useKokoroVoiceoverStore((s) => s.setSpeed)
 
   const intervalBounds = CAPTIONING_INTERVAL_BOUNDS[captioningIntervalUnit]
   const intervalInputStep = captioningIntervalUnit === 'seconds' ? 0.5 : 1
@@ -876,6 +891,71 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                               </button>
                             ))}
                           </div>
+                        </div>
+
+                        <div className="space-y-3 rounded-lg border border-border p-3">
+                          <div className="space-y-0.5">
+                            <Label className="text-sm">
+                              {t('editor.kokoroVoiceover.engineSettings', {
+                                defaultValue: 'Custom Voice Engine (Kokoro)',
+                              })}
+                            </Label>
+                            <p className="text-xs text-muted-foreground">
+                              {t('editor.kokoroVoiceover.engineDescription', {
+                                defaultValue:
+                                  'Connect to a local Kokoro server using its OpenAI-compatible speech endpoint.',
+                              })}
+                            </p>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="kokoro-voiceover-endpoint" className="text-xs">
+                              {t('editor.kokoroVoiceover.endpoint', {
+                                defaultValue: 'HTTP endpoint URL',
+                              })}
+                            </Label>
+                            <Input
+                              id="kokoro-voiceover-endpoint"
+                              type="url"
+                              inputMode="url"
+                              autoComplete="url"
+                              className="h-8 text-xs"
+                              value={kokoroEndpoint}
+                              onChange={(event) => setKokoroEndpoint(event.target.value)}
+                              placeholder="http://127.0.0.1:8880/v1/audio/speech"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs">
+                              {t('editor.kokoroVoiceover.voiceId', {
+                                defaultValue: 'Voice ID / speaker',
+                              })}
+                            </Label>
+                            <Select value={kokoroVoice} onValueChange={setKokoroVoice}>
+                              <SelectTrigger className="h-8 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-72">
+                                {KOKORO_TTS_VOICE_OPTIONS.map((option) => (
+                                  <SelectItem
+                                    key={option.value}
+                                    value={option.value}
+                                    className="text-xs"
+                                  >
+                                    {option.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <SliderInput
+                            label={t('editor.tts.speed')}
+                            value={kokoroSpeed}
+                            onChange={setKokoroSpeed}
+                            min={0.5}
+                            max={2}
+                            step={0.05}
+                            unit="x"
+                          />
                         </div>
                       </div>
                     )}

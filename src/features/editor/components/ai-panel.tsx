@@ -19,6 +19,7 @@ import {
   Pause,
   Play,
   Trash2,
+  Upload,
   WandSparkles,
   X,
 } from 'lucide-react'
@@ -50,6 +51,10 @@ import {
   useMediaLibraryStore,
 } from '@/features/editor/deps/media-library'
 import { usePlaybackStore } from '@/shared/state/playback'
+import {
+  KOKORO_VOICEOVER_SPEED_RANGE,
+  useKokoroVoiceoverStore,
+} from '@/shared/state/kokoro-voiceover-store'
 import type { MediaMetadata } from '@/types/storage'
 import {
   KOKORO_TTS_BEST_MODEL,
@@ -80,6 +85,7 @@ import {
   musicgenService,
   type MusicgenModelId,
 } from '../services/musicgen-service'
+import { generateKokoroVoiceover } from '../services/kokoro-voiceover-service'
 import { insertGeneratedAudioOnNewTrack } from '../utils/insert-generated-audio'
 import { getLanguageDisplayName, insertTextAtCursor } from '../utils/tts-ui-helpers'
 
@@ -224,7 +230,16 @@ export const AiPanel = memo(function AiPanel() {
   const loadMediaItems = useMediaLibraryStore((state) => state.loadMediaItems)
   const selectMedia = useMediaLibraryStore((state) => state.selectMedia)
   const showNotification = useMediaLibraryStore((state) => state.showNotification)
+  const kokoroEndpoint = useKokoroVoiceoverStore((state) => state.endpoint)
+  const kokoroVoice = useKokoroVoiceoverStore((state) => state.voice)
+  const kokoroSpeed = useKokoroVoiceoverStore((state) => state.speed)
+  const setKokoroVoice = useKokoroVoiceoverStore((state) => state.setVoice)
+  const setKokoroSpeed = useKokoroVoiceoverStore((state) => state.setSpeed)
 
+  const [voiceoverText, setVoiceoverText] = useState('')
+  const [isVoiceoverGenerating, setIsVoiceoverGenerating] = useState(false)
+  const [isVoiceoverImporting, setIsVoiceoverImporting] = useState(false)
+  const [voiceoverError, setVoiceoverError] = useState<string | null>(null)
   const [ttsText, setTtsText] = useState(() => t('editor.aiPanel.defaultTtsPrompt'))
   const [ttsEngine, setTtsEngine] = useState<StoredTtsEngine>(() => getStoredTtsEngine())
   const [ttsKokoroVoice, setTtsKokoroVoice] = useState<KokoroTtsVoice>('af_heart')
@@ -254,6 +269,7 @@ export const AiPanel = memo(function AiPanel() {
 
   const musicAbortRef = useRef<AbortController | null>(null)
   const ttsTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const voiceoverFileInputRef = useRef<HTMLInputElement>(null)
   const generationUrlsRef = useRef<Set<string>>(new Set())
 
   // Revoke all blob URLs on unmount
@@ -694,9 +710,265 @@ export const AiPanel = memo(function AiPanel() {
   const handleClearAll = () => clearGenerationList(setTtsGenerations)
   const handleRemoveGeneration = (id: string) => removeGenerationFromList(setTtsGenerations, id)
 
+  const handleGenerateVoiceover = useCallback(async () => {
+    if (!currentProjectId) {
+      setVoiceoverError(
+        t('editor.kokoroVoiceover.errors.openProject', {
+          defaultValue: 'Open a project before generating a voiceover.',
+        }),
+      )
+      return
+    }
+
+    const text = voiceoverText.trim()
+    if (!text) {
+      setVoiceoverError(
+        t('editor.kokoroVoiceover.errors.enterText', {
+          defaultValue: 'Enter a script to generate a voiceover.',
+        }),
+      )
+      return
+    }
+
+    const insertionFrame = usePlaybackStore.getState().currentFrame
+    setVoiceoverError(null)
+    setIsVoiceoverGenerating(true)
+    let objectUrl: string | null = null
+    try {
+      const file = await generateKokoroVoiceover({
+        endpoint: kokoroEndpoint,
+        text,
+        voice: kokoroVoice,
+        speed: kokoroSpeed,
+      })
+      const { mediaLibraryService } = await importMediaLibraryService()
+      const media = await mediaLibraryService.importGeneratedAudio(file, currentProjectId, {
+        tags: ['voiceover', 'kokoro'],
+      })
+      await loadMediaItems()
+
+      objectUrl = URL.createObjectURL(file)
+      const inserted = insertGeneratedAudioOnNewTrack(media, objectUrl, insertionFrame)
+      if (!inserted) {
+        URL.revokeObjectURL(objectUrl)
+        objectUrl = null
+      } else {
+        objectUrl = null
+      }
+      showNotification({
+        type: inserted ? 'success' : 'warning',
+        message: inserted
+          ? t('editor.kokoroVoiceover.notifications.added', {
+              defaultValue: 'Voiceover added to the timeline.',
+            })
+          : t('editor.kokoroVoiceover.notifications.notAdded', {
+              defaultValue: 'Voiceover was generated but could not be added to a track.',
+            }),
+      })
+    } catch (error) {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      const message =
+        error instanceof Error
+          ? error.message
+          : t('editor.kokoroVoiceover.errors.generateFailed', {
+              defaultValue: 'Failed to generate or insert the voiceover.',
+            })
+      setVoiceoverError(message)
+      showNotification({ type: 'error', message })
+    } finally {
+      setIsVoiceoverGenerating(false)
+    }
+  }, [
+    currentProjectId,
+    kokoroEndpoint,
+    kokoroSpeed,
+    kokoroVoice,
+    loadMediaItems,
+    showNotification,
+    t,
+    voiceoverText,
+  ])
+
+  const handleImportExternalVoiceover = useCallback(
+    async (file: File) => {
+      const hasSupportedExtension = /\.(wav|mp3)$/i.test(file.name)
+      const hasSupportedMimeType = ['audio/wav', 'audio/x-wav', 'audio/mpeg'].includes(file.type)
+      if (!hasSupportedExtension && !hasSupportedMimeType) {
+        setVoiceoverError(
+          t('editor.kokoroVoiceover.errors.unsupportedFile', {
+            defaultValue: 'Choose a .wav or .mp3 voiceover file.',
+          }),
+        )
+        return
+      }
+      if (!currentProjectId) {
+        setVoiceoverError(
+          t('editor.kokoroVoiceover.errors.openProject', {
+            defaultValue: 'Open a project before importing a voiceover.',
+          }),
+        )
+        return
+      }
+
+      const insertionFrame = usePlaybackStore.getState().currentFrame
+      setVoiceoverError(null)
+      setIsVoiceoverImporting(true)
+      let objectUrl: string | null = null
+      try {
+        const { mediaLibraryService } = await importMediaLibraryService()
+        const media = await mediaLibraryService.importGeneratedAudio(file, currentProjectId, {
+          tags: ['voiceover', 'external'],
+        })
+        await loadMediaItems()
+
+        objectUrl = URL.createObjectURL(file)
+        const inserted = insertGeneratedAudioOnNewTrack(media, objectUrl, insertionFrame)
+        if (!inserted) {
+          URL.revokeObjectURL(objectUrl)
+          objectUrl = null
+        } else {
+          objectUrl = null
+        }
+        showNotification({
+          type: inserted ? 'success' : 'warning',
+          message: inserted
+            ? t('editor.kokoroVoiceover.notifications.imported', {
+                defaultValue: 'External voiceover added to the timeline.',
+              })
+            : t('editor.kokoroVoiceover.notifications.notAdded', {
+                defaultValue: 'Voiceover was imported but could not be added to a track.',
+              }),
+        })
+      } catch (error) {
+        if (objectUrl) URL.revokeObjectURL(objectUrl)
+        const message =
+          error instanceof Error
+            ? error.message
+            : t('editor.kokoroVoiceover.errors.importFailed', {
+                defaultValue: 'Failed to import the voiceover.',
+              })
+        setVoiceoverError(message)
+        showNotification({ type: 'error', message })
+      } finally {
+        setIsVoiceoverImporting(false)
+      }
+    },
+    [currentProjectId, loadMediaItems, showNotification, t],
+  )
+
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-3">
       <div className="space-y-3">
+        <section className="space-y-3 rounded-lg border border-border p-3">
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-medium">
+              {t('editor.kokoroVoiceover.generatorTitle', {
+                defaultValue: 'Voiceover Generator',
+              })}
+            </h2>
+            <p className="text-[11px] text-muted-foreground">
+              {t('editor.kokoroVoiceover.generatorDescription', {
+                defaultValue: 'Generate speech with your configured local Kokoro server.',
+              })}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="kokoro-voiceover-script">
+              {t('editor.kokoroVoiceover.script', { defaultValue: 'Script' })}
+            </Label>
+            <Textarea
+              id="kokoro-voiceover-script"
+              value={voiceoverText}
+              onChange={(event) => setVoiceoverText(event.target.value)}
+              placeholder={t('editor.kokoroVoiceover.scriptPlaceholder', {
+                defaultValue: 'Type or paste your voiceover script...',
+              })}
+              className="min-h-24 resize-y bg-secondary/30 text-sm"
+              disabled={isVoiceoverGenerating || isVoiceoverImporting}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>{t('editor.kokoroVoiceover.voice', { defaultValue: 'Kokoro voice' })}</Label>
+            <Select
+              value={kokoroVoice}
+              onValueChange={setKokoroVoice}
+              disabled={isVoiceoverGenerating || isVoiceoverImporting}
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {KOKORO_TTS_VOICE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value} className="text-xs">
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <SliderInput
+            label={t('editor.tts.speed')}
+            value={kokoroSpeed}
+            onChange={setKokoroSpeed}
+            min={KOKORO_VOICEOVER_SPEED_RANGE.min}
+            max={KOKORO_VOICEOVER_SPEED_RANGE.max}
+            step={0.05}
+            unit="x"
+            disabled={isVoiceoverGenerating || isVoiceoverImporting}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              onClick={() => void handleGenerateVoiceover()}
+              disabled={
+                isVoiceoverGenerating ||
+                isVoiceoverImporting ||
+                !voiceoverText.trim() ||
+                !currentProjectId
+              }
+              className="h-8 gap-1.5"
+            >
+              {isVoiceoverGenerating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <WandSparkles className="h-3.5 w-3.5" />
+              )}
+              {isVoiceoverGenerating
+                ? t('editor.kokoroVoiceover.generating', { defaultValue: 'Generating...' })
+                : t('editor.kokoroVoiceover.generate', { defaultValue: 'Generate Voice' })}
+            </Button>
+            <input
+              ref={voiceoverFileInputRef}
+              type="file"
+              accept=".wav,.mp3,audio/wav,audio/mpeg"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) void handleImportExternalVoiceover(file)
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="h-8 gap-1.5"
+              disabled={!currentProjectId || isVoiceoverGenerating || isVoiceoverImporting}
+              onClick={() => voiceoverFileInputRef.current?.click()}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {t('editor.kokoroVoiceover.importExternal', {
+                defaultValue: 'Import External Voiceover',
+              })}
+            </Button>
+          </div>
+          {voiceoverError && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+              {voiceoverError}
+            </div>
+          )}
+        </section>
+
         <Collapsible open={ttsSectionOpen} onOpenChange={setTtsSectionOpen}>
           <div className="-mx-3 -mt-3 bg-secondary/50 px-3 py-2">
             <CollapsibleTrigger asChild>
