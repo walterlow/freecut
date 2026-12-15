@@ -5,7 +5,7 @@ const page = {
   slug: 'text-captions-subtitles',
   title: 'Text, Captions, and Subtitles',
   description:
-    'Add and style text clips, generate captions from a transcript, and import embedded subtitle tracks.',
+    'Add and style text clips, import timestamped captions, and reuse caption styles and animation.',
   category: 'Creative Tools',
   related: ['motion-library', 'motion', 'shapes-masks', 'properties', 'local-ai'],
   sections: [
@@ -106,6 +106,25 @@ const page = {
             'Insert the track to add its cues to the timeline as a subtitle segment.',
             'Edit each cue start, end, and text in the **Subtitle** section, and set whole-cue Italic, Bold, or Underline.',
           ],
+        },
+      ],
+    },
+    {
+      title: 'Transcriber.Ai captions and style presets',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            'Open the **Transcript** tab and use **Import captions** to add `.srt`, `.vtt`, or timestamped JSON (`[{ "start": 0.5, "end": 1.8, "text": "Hello", "words": [] }]`) captions.',
+            'Each cue becomes a caption clip on its own video track. Start and end seconds are rounded to the nearest project frame.',
+            'To transcribe a selected video or audio clip, enter a local server base URL (or its `/transcribe` URL) and click **Transcribe**. FreeCut sends the media file as multipart form data and expects timestamped JSON in response.',
+            'Import a text style JSON pack and click a style to apply its typography, background, stroke, shadow, and text animation to all caption clips. Imported presets are saved in this browser. Select any text layer and choose **Export selected** to save its styling and animation.',
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'JSON caption times are seconds. Optional `words` entries use `{ "start": 0.5, "end": 0.8, "text": "Hello" }` and are retained as frame-relative word timings on the caption clip.',
         },
       ],
     },

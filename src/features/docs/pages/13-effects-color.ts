@@ -24,6 +24,19 @@ const page = {
       ],
     },
     {
+      title: 'Portable effect and transition presets',
+      blocks: [
+        {
+          kind: 'list',
+          items: [
+            'In the **Transcript** tab, import and export `.json` effect presets containing GPU effects and keyframe animation, then apply them to selected visual layers. Imported presets are saved in this browser.',
+            'Exporting a selected layer captures its effects, keyframes, motion modifiers, and text motion when present; effect animation is retimed to fit the target layer.',
+            'Import or export a transition preset to reuse its presentation, easing, direction, and custom parameters on a selected timeline cut. Clip links and cut timing remain project-specific.',
+          ],
+        },
+      ],
+    },
+    {
       title: 'The effect catalog',
       blocks: [
         {
