@@ -263,7 +263,8 @@ export function TimelinePlayhead({
 
   // Handle drag start
   const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.MouseEvent | React.PointerEvent) => {
+      if (isDraggingRef.current) return
       e.preventDefault()
       e.stopPropagation()
       // Seeking is disabled during a voiceover take (see timeline-markers).
@@ -404,8 +405,12 @@ export function TimelinePlayhead({
     const handleMouseMove = (e: MouseEvent) => {
       scrubClientXRef.current = e.clientX
     }
+    const handlePointerMove = (e: PointerEvent) => {
+      scrubClientXRef.current = e.clientX
+    }
 
     const finishDrag = (resumePlayback: boolean) => {
+      if (!isDraggingRef.current) return
       // Cancel any pending RAF before clearing preview to prevent resurrection
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current)
@@ -451,16 +456,24 @@ export function TimelinePlayhead({
       }
     }
     const handleMouseUp = () => finishDrag(true)
+    const handlePointerUp = () => finishDrag(true)
+    const handlePointerCancel = () => finishDrag(false)
     const handleWindowBlur = () => finishDrag(false)
 
     document.addEventListener('mousemove', handleMouseMove)
     document.addEventListener('mouseup', handleMouseUp)
+    document.addEventListener('pointermove', handlePointerMove)
+    document.addEventListener('pointerup', handlePointerUp)
+    document.addEventListener('pointercancel', handlePointerCancel)
     window.addEventListener('blur', handleWindowBlur)
     rafIdRef.current = requestAnimationFrame(runScrubLoop)
 
     return () => {
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
+      document.removeEventListener('pointermove', handlePointerMove)
+      document.removeEventListener('pointerup', handlePointerUp)
+      document.removeEventListener('pointercancel', handlePointerCancel)
       window.removeEventListener('blur', handleWindowBlur)
       // Restore original cursor
       document.body.style.cursor = originalCursor
@@ -505,6 +518,7 @@ export function TimelinePlayhead({
             pointerEvents: activeToolRef.current === 'razor' || isExternalDrag ? 'none' : 'auto',
             backgroundColor: 'transparent',
           }}
+          onPointerDown={handleMouseDown}
           onMouseDown={handleMouseDown}
         />
       )}

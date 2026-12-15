@@ -167,6 +167,37 @@ describe('TimelinePlayhead', () => {
     })
   })
 
+  it('scrubs through pointer events on touchscreens', async () => {
+    const { container } = render(
+      <div className="timeline-ruler">
+        <TimelinePlayhead inRuler maxFrame={300} />
+      </div>,
+    )
+    const ruler = container.querySelector('.timeline-ruler') as HTMLDivElement
+    ruler.getBoundingClientRect = () => ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 600,
+      bottom: 40,
+      width: 600,
+      height: 40,
+      toJSON: () => ({}),
+    })
+    const hitArea = container.querySelector('[data-playhead-handle]') as HTMLDivElement
+
+    fireEvent.pointerDown(hitArea, { clientX: 24, pointerId: 1, pointerType: 'touch' })
+    expect(mainTimelineScrubActiveRef.current).toBe(true)
+    fireEvent.pointerMove(document, { clientX: 120, pointerId: 1, pointerType: 'touch' })
+    fireEvent.pointerUp(document, { clientX: 120, pointerId: 1, pointerType: 'touch' })
+
+    await waitFor(() => {
+      expect(usePlaybackStore.getState().currentFrame).toBe(36)
+      expect(usePlaybackStore.getState().previewFrame).toBeNull()
+    })
+  })
+
   it('temporarily pauses active playback and resumes its transport from the released frame', async () => {
     usePlaybackStore.setState({
       isPlaying: true,

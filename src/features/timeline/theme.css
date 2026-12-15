@@ -230,6 +230,27 @@ body.timeline-external-media-drag [data-transition-id] * {
 .timeline-container {
   overflow-x: auto;
   overflow-y: auto;
+  touch-action: pan-x pan-y;
+}
+
+.timeline-container [data-playhead-handle] {
+  touch-action: none;
+}
+
+@media (pointer: coarse) {
+  .timeline-container [data-playhead-handle] {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .timeline-zoom-controls > button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .timeline-zoom-controls > span {
+    min-height: 40px;
+  }
 }
 
 .timeline-container::-webkit-scrollbar {
