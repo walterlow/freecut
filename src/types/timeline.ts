@@ -215,6 +215,8 @@ export type TextItem = BaseTimelineItem &
     type: 'text'
     text: string
     textSpans?: TextSpan[]
+    /** Optional word timing imported with machine-generated captions, relative to `from`. */
+    captionWords?: Array<{ startFrame: number; endFrame: number; text: string }>
     /**
      * How `textSpans` flow: 'stack' (default) lays every span out as its own
      * line group; 'inline' concatenates spans into one wrapped text stream so

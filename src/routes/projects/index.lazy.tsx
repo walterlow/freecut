@@ -37,6 +37,8 @@ import { LegacyMigrationErrors } from '@/features/projects/components/legacy-mig
 import { TrashSection } from '@/features/projects/components/trash-section'
 import { WorkspaceIndicator } from '@/features/workspace-gate'
 import { LanguageSwitcher } from '@/shared/ui/language-switcher'
+import { isFileSystemAccessSupported } from '@/infrastructure/storage/handles-db'
+import { getWorkspaceRoot } from '@/infrastructure/storage/workspace-fs/root'
 
 export const Route = createLazyFileRoute('/projects/')({
   component: ProjectsIndex,
@@ -117,8 +119,9 @@ function ProjectsIndex() {
     // Store file and extract project name, then show destination selection dialog
     setPendingImportFile(file)
     setProjectNameFromFile(extractProjectName(file.name))
-    setDestinationDir(null)
-    setDestinationName(null)
+    const workspace = isFileSystemAccessSupported() ? null : getWorkspaceRoot()
+    setDestinationDir(workspace)
+    setDestinationName(workspace ? workspace.name || 'FreeCut storage' : null)
     setImportError(null)
     setImportProgress(null)
     setIsImporting(false)
@@ -127,6 +130,15 @@ function ProjectsIndex() {
 
   // Step 2: User clicks to select destination folder (fresh user gesture!)
   const handleSelectDestination = async () => {
+    if (!isFileSystemAccessSupported()) {
+      const workspace = getWorkspaceRoot()
+      if (workspace) {
+        setDestinationDir(workspace)
+        setDestinationName(workspace.name || 'FreeCut storage')
+      }
+      return
+    }
+
     try {
       const dirHandle = await window.showDirectoryPicker({
         id: 'freecut-import',
@@ -452,26 +464,32 @@ function ProjectsIndex() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium">{t('projects.import.destinationFolder')}</p>
-                  {!destinationDir && (
+                  {!destinationDir && isFileSystemAccessSupported() && (
                     <p className="text-xs text-muted-foreground">
                       {t('projects.import.useNewFolderIfNeeded')}
                     </p>
                   )}
                 </div>
-                <Button
-                  variant="outline"
-                  className="w-full justify-start gap-2"
-                  onClick={handleSelectDestination}
-                >
-                  <FolderOpen className="w-4 h-4" />
-                  {destinationName ? (
-                    <span className="truncate">{destinationName}</span>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {t('projects.import.selectOrCreateFolder')}
-                    </span>
-                  )}
-                </Button>
+                {isFileSystemAccessSupported() ? (
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start gap-2"
+                    onClick={handleSelectDestination}
+                  >
+                    <FolderOpen className="w-4 h-4" />
+                    {destinationName ? (
+                      <span className="truncate">{destinationName}</span>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {t('projects.import.selectOrCreateFolder')}
+                      </span>
+                    )}
+                  </Button>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {destinationName || 'FreeCut storage'}
+                  </p>
+                )}
 
                 {/* FreeCutProjects subfolder option */}
                 <label className="flex items-center gap-2 cursor-pointer">

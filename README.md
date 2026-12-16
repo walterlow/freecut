@@ -141,6 +141,7 @@ Runs on-device in the browser — nothing is uploaded.
 ### Projects & Storage
 
 - Workspace folder persistence via the File System Access API
+- OPFS-backed workspace storage and standard media file inputs in Android WebView
 - Multi-workspace switcher with known workspace management
 - Projects stored as plain files on disk, with legacy browser-storage migration
 - Project soft-delete, restore, empty-trash, and permanent delete flows
@@ -182,8 +183,9 @@ Open [http://localhost:5173](http://localhost:5173) in Chrome, Edge, Brave, or A
 ## Browser Support
 
 Chrome or Edge 113+ is recommended. FreeCut depends on WebGPU, WebCodecs, OPFS,
-and the File System Access API, so a modern Chromium browser is required for the
-full workflow.
+and the File System Access API for user-selected desktop workspaces. Android
+WebView uses OPFS automatically for project storage and the native file chooser
+for media imports.
 
 ### Brave
 
@@ -227,6 +229,10 @@ npm run headless:test       # Build once, then run the complete portable headles
 
 npm run routes              # Regenerate the TanStack Router route tree
 ```
+
+The **Build Android APK** GitHub Actions workflow produces a downloadable debug
+APK artifact on pushes to `main`, `staging`, or `develop`, pull requests, and
+manual runs.
 
 `npm run verify` runs the complete quality gate, including architecture and
 dead-code checks scoped to the current diff, all Node headless contracts, the

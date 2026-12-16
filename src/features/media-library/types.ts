@@ -140,6 +140,8 @@ export interface MediaLibraryActions {
    * storageMode='link' to reference files directly on the user's disk.
    */
   importMedia: (options?: { storageMode?: 'copy' | 'link' }) => Promise<MediaMetadata[]>
+  /** Import files selected through a native file input when handle pickers are unavailable. */
+  importFiles: (files: File[]) => Promise<MediaMetadata[]>
   /**
    * Import media from a direct URL into OPFS-backed storage.
    * Best for CORS-enabled direct media files (mp4, mp3, png, etc.).

@@ -97,7 +97,10 @@ import { upscaleService } from '../services/upscale-service'
 import { importMediaLibraryService } from '../services/media-library-service-loader'
 import { cancelMediaTranscriptionJob } from '../services/media-transcription-runner'
 import { importMediaAnalysisService } from '../services/media-analysis-service-loader'
-import { getSupportedMediaFormatLabels } from '../utils/media-file-picker'
+import {
+  getSupportedMediaFormatLabels,
+  hasMediaFilePickerSupport,
+} from '../utils/media-file-picker'
 import { getSharedProxyKey } from '../utils/proxy-key'
 import { getMediaType } from '../utils/validation'
 import { getProjectBrokenMediaIds } from '@/features/media-library/utils/broken-media'
@@ -235,6 +238,7 @@ function renderTaskDetailRows(
 export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaLibraryProps) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
+  const mediaFileInputRef = useRef<HTMLInputElement>(null)
   const headerToolbarRef = useRef<HTMLDivElement>(null)
   const headerToolbarWidthRef = useRef(0)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -250,6 +254,7 @@ export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaL
   const setCurrentProject = useMediaLibraryStore((s) => s.setCurrentProject)
   const loadMediaItems = useMediaLibraryStore((s) => s.loadMediaItems)
   const importMedia = useMediaLibraryStore((s) => s.importMedia)
+  const importFiles = useMediaLibraryStore((s) => s.importFiles)
   const importMediaFromUrl = useMediaLibraryStore((s) => s.importMediaFromUrl)
   const importHandles = useMediaLibraryStore((s) => s.importHandles)
   const deleteMediaBatch = useMediaLibraryStore((s) => s.deleteMediaBatch)
@@ -397,6 +402,10 @@ export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaL
 
   // Import files by copying them into the workspace-backed media store.
   const handleImport = async () => {
+    if (!hasMediaFilePickerSupport()) {
+      mediaFileInputRef.current?.click()
+      return
+    }
     try {
       await importMedia({ storageMode: 'copy' })
     } catch (error) {
@@ -405,6 +414,7 @@ export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaL
   }
 
   const handleLinkImport = async () => {
+    if (!hasMediaFilePickerSupport()) return
     try {
       await importMedia({ storageMode: 'link' })
     } catch (error) {
@@ -628,6 +638,20 @@ export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaL
 
   return (
     <div ref={containerRef} className="h-full flex flex-col">
+      <input
+        ref={mediaFileInputRef}
+        type="file"
+        accept="video/*,audio/*,image/*,.lottie,application/lottie+json"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? [])
+          event.currentTarget.value = ''
+          void importFiles(files).catch((error) => {
+            logger.error('File input import failed:', error)
+          })
+        }}
+      />
       {/* Header toolbar */}
       <div className="@container px-3 py-2 border-b border-border flex-shrink-0">
         <TooltipProvider>
@@ -673,7 +697,10 @@ export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaL
                     <FolderOpen className="w-4 h-4 mr-2" />
                     {t('media.library.importCopyToWorkspace')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={handleLinkImport}>
+                  <DropdownMenuItem
+                    disabled={!hasMediaFilePickerSupport()}
+                    onSelect={handleLinkImport}
+                  >
                     <Link className="w-4 h-4 mr-2" />
                     {t('media.library.importLinkOriginal')}
                   </DropdownMenuItem>

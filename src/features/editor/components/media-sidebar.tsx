@@ -45,6 +45,7 @@ import {
 import { importTranscriptEditorPanel } from '@/features/editor/deps/timeline-panels'
 import { LottieBrowserPanel } from '@/features/editor/deps/lottie-browser'
 import { TransitionsPanel } from './transitions-panel'
+import { TranscriberAiCaptionsPanel } from './transcriber-ai-captions-panel'
 import {
   createDefaultGradientItem,
   createDefaultShapeItem,
@@ -436,8 +437,7 @@ export const MediaSidebar = memo(function MediaSidebar() {
     const { fps } = useTimelineSettingsStore.getState()
     const { activeTrackId, selectItems, setActiveTrack } = useSelectionStore.getState()
     const currentProject = useProjectStore.getState().currentProject
-    const activeCompositionId =
-      useCompositionNavigationStore.getState().activeCompositionId
+    const activeCompositionId = useCompositionNavigationStore.getState().activeCompositionId
     const activeComposition = activeCompositionId
       ? useCompositionsStore.getState().getComposition(activeCompositionId)
       : undefined
@@ -1156,9 +1156,14 @@ export const MediaSidebar = memo(function MediaSidebar() {
               className={`min-h-0 flex-1 overflow-hidden ${activeTab === 'transcript' ? 'block' : 'hidden'}`}
             >
               {activeTab === 'transcript' && (
-                <Suspense fallback={null}>
-                  <LazyTranscriptEditorPanel active />
-                </Suspense>
+                <div className="flex h-full min-h-0 flex-col overflow-hidden">
+                  <TranscriberAiCaptionsPanel />
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    <Suspense fallback={null}>
+                      <LazyTranscriptEditorPanel active />
+                    </Suspense>
+                  </div>
+                </div>
               )}
             </div>
 

@@ -88,6 +88,13 @@ body.canvas-translate-cursor-not-allowed * {
     @apply border-border;
   }
 
+  button,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
   *:focus-visible {
     outline: none !important;
     box-shadow: none !important;

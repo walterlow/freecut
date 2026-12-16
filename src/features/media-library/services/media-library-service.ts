@@ -1171,6 +1171,13 @@ class MediaLibraryService {
     }
   }
 
+  async importMediaFile(
+    file: File,
+    projectId: string,
+  ): Promise<MediaMetadata & { isDuplicate?: boolean; hasUnsupportedCodec?: boolean }> {
+    return this.importMediaFileToOpfs(file, projectId)
+  }
+
   /**
    * Import multiple files using FileSystemFileHandles (instant, no copy)
    */
