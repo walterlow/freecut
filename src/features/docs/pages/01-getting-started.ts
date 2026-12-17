@@ -19,7 +19,7 @@ const page = {
         {
           kind: 'note',
           tone: 'tip',
-          text: 'Your media stays on your device. FreeCut links to the original files and writes projects, caches, and exports to a **workspace folder** you choose — nothing is sent to the cloud.',
+          text: 'Your media stays on your device. FreeCut keeps imported media, projects, caches, and exports in a **workspace folder** you choose — nothing is sent to the cloud.',
         },
       ],
     },

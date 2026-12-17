@@ -17,7 +17,7 @@ const page = {
           items: [
             'A **workspace** is a single folder on disk that FreeCut reads from and writes to.',
             'Everything FreeCut generates lives there: project files, media metadata, thumbnails, waveforms, transcripts, scene data, AI assets, caches, and exports.',
-            'Imported source media is not copied into the workspace — FreeCut records a link to each file where it already sits on disk.',
+            'Imported source media is copied into the workspace by default (**Import** > **Copy into workspace**). **Link original files** keeps a link to each file where it sits on disk, but FreeCut also copies the file into the workspace in the background so other browsers and origins using the same workspace can read it. Either way, budget workspace disk space for your source media.',
           ],
         },
         {

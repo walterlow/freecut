@@ -17,14 +17,14 @@ const page = {
           kind: 'list',
           items: [
             'FreeCut runs in your browser and stores everything in a **workspace folder** on your disk.',
-            'Your original video and audio are **linked**, not copied or uploaded — FreeCut points to the files where they already live.',
+            'Your original video and audio are never uploaded. **Import** copies them into the workspace; **Link original files** points at the files where they already live and also keeps a copy in the workspace.',
             'Projects, caches, generated assets, and exports are written into the workspace, so you can back it up or move it like any folder.',
           ],
         },
         {
           kind: 'note',
           tone: 'info',
-          text: 'Because media is linked, moving or renaming a source file shows up as **Missing Media** until you relink it. See [Workspaces and Storage](workspaces).',
+          text: 'Because the workspace holds a copy of each imported file, moving or renaming a source file does not by itself break a project. **Missing Media** appears when FreeCut cannot read a file from either location. See [Workspaces and Storage](workspaces).',
         },
       ],
     },
