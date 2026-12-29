@@ -56,7 +56,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
-    "@huggingface/transformers": "4.1.0",
+    "@huggingface/transformers": "4.4.0",
     "@lottiefiles/dotlottie-web": "0.76.0",
     "@mediabunny/aac-encoder": "1.54.0",
     "@mediabunny/ac3": "1.54.0",
