@@ -121,7 +121,7 @@
     "playwright": "1.60.0",
     "tailwindcss": "4.2.2",
     "typescript": "7.0.2",
-    "vite-plus": "1.4.0"
+    "vite-plus": "1.5.1"
   },
   "overrides": {
     "esbuild": "0.28.1",
